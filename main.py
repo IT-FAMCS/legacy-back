@@ -327,8 +327,8 @@ from member_warnings import create_warning_router
 
 app.include_router(create_warning_router(
     get_current_user=get_current_user,
-    can_view=can_manage_equipment,
-    can_manage=is_executive,
+    can_view=lambda position: can_manage_equipment(position) or is_secretary(position),
+    can_manage=lambda position: is_executive(position) or is_secretary(position),
 ))
 
 

@@ -42,7 +42,7 @@ def create_warning_router(*, get_current_user, can_view, can_manage):
 
     def manager(user=Depends(get_current_user)):
         if not can_manage(user.position_ref):
-            raise HTTPException(403, "Выдавать и снимать предупреждения могут только председатель, его заместители и админ")
+            raise HTTPException(403, "Выдавать и снимать предупреждения могут только председатель, его заместители, секретарь и админ")
         return user
 
     def target(db, user_id):

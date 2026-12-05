@@ -47,7 +47,7 @@ class AccountWarningTests(unittest.TestCase):
         return data
 
     def test_warning_permissions_separate_viewers_and_managers(self):
-        managers = {"admin", "админ", "председатель", "заместитель председателя", "заместитель председателя по IT"}
+        managers = {"секретарь", "admin", "админ", "председатель", "заместитель председателя", "заместитель председателя по IT"}
         viewers = managers | {"председатель студсовета", "руководитель отдела", "заместитель руководителя отдела"}
         for role in self.tokens:
             status, access = self.request("GET", "/api/warnings/permissions", role=role)
@@ -57,6 +57,20 @@ class AccountWarningTests(unittest.TestCase):
             self.assertEqual(self.request("GET", f"/api/users/{self.ids['участник']}/warnings", role=role)[0], 200 if role in viewers else 403)
             issued = self.request("POST", f"/api/users/{self.ids['участник']}/warnings", {"reason": "Причина"}, role)
             self.assertEqual(issued[0], 201 if role in managers else 403)
+
+    def test_secretary_can_issue_and_remove_warnings_with_audit(self):
+        entry = self.issue(role="секретарь")
+        actor = entry["issued_by"]
+        status, removed = self.request("POST", f"/api/warnings/{entry['id']}/remove",
+                                       {"reason": "Resolved"}, "секретарь")
+        self.assertEqual(status, 200, removed)
+        self.assertEqual(removed["removed_by"], actor)
+        self.assertEqual(removed["removal_reason"], "Resolved")
+        self.assertIsNotNone(removed["removed_at"])
+        status, history = self.request("GET", f"/api/users/{entry['user_id']}/warnings", role="секретарь")
+        self.assertEqual(status, 200)
+        self.assertEqual(history[0]["id"], entry["id"])
+        self.assertEqual(self.request("GET", "/api/warnings/counts", role="секретарь"), (200, {}))
 
     def test_multiple_warnings_count_only_active_and_keep_removal_audit(self):
         first, second = self.issue(), self.issue("Опоздал на смену")
@@ -80,7 +94,7 @@ class AccountWarningTests(unittest.TestCase):
         for data in ({}, {"reason": ""}, {"reason": "  "}, {"reason": "x" * 4001}):
             self.assertEqual(self.request("POST", f"/api/users/{self.ids['участник']}/warnings", data)[0], 422)
             self.assertEqual(self.request("POST", f"/api/warnings/{warning['id']}/remove", data)[0], 422)
-        for role in ("председатель студсовета", "руководитель отдела", "заместитель руководителя отдела", "секретарь", "участник"):
+        for role in ("председатель студсовета", "руководитель отдела", "заместитель руководителя отдела", "участник"):
             self.assertEqual(self.request("POST", f"/api/warnings/{warning['id']}/remove", {"reason": "Удалить"}, role)[0], 403)
 
     def test_missing_guest_inactive_and_unknown_targets_are_denied(self):
